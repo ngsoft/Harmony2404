@@ -33,8 +33,7 @@ flirc.devices() {
 # Finds flirc xinput ids
 flirc.ids() {
     local ids i
-    for i in $(sudo.execute xinput list | grep "flirc"); do
-
+    for i in $(sudo.execute xinput list 2>/dev/null | grep "flirc"); do
         if [[ "$i" =~ id\=([0-9]+) ]]; then
             [ -z "$ids" ] || ids+=" "
             ids+=${BASH_REMATCH[1]}
@@ -99,6 +98,7 @@ flirc.set() {
 flirc.capture() {
 
     local mode=disable result=$COMMAND_FAILURE ids id
+
     if is false "$1" || is off "$1"; then
         mode=enable
     fi

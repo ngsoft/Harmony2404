@@ -19,6 +19,11 @@ function session.detect() {
     if ! desktop.running; then return $COMMAND_FAILURE; fi
     if [ -z "$DISPLAY" ]; then
         log "INFO: display server is not available for current session"
+
+        if loginctl show-session -p Type "$(loginctl | awk '$4=="seat0"{print $1}')" | grep wayland &>>/dev/null; then
+            log "INFO: wayland session detected, disabling xinput capture"
+            return $COMMAND_FAILURE
+        fi
         local info user disp
         for info in $(who); do
             if [ -z "$user" ]; then
@@ -36,9 +41,13 @@ function session.detect() {
                 fi
             fi
         done
+        # user=daedelus
+        # disp=:1
+        # xauth="$(ls /run/user/1000/xauth*)"
         if [ -z "$user" ] || [ -z "$disp" ]; then return $COMMAND_FAILURE; fi
         export SESSION_USER="$user"
         export DISPLAY="$disp"
+        # export XAUTHORITY="$xauth"
         log "INFO: found session user ${SESSION_USER}${DISPLAY}"
     fi
     return $COMMAND_SUCCESS
