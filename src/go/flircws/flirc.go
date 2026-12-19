@@ -3,6 +3,7 @@ package main
 import (
 	"flirc/util"
 	"flirc/wsocket"
+	"strconv"
 	"strings"
 )
 
@@ -17,13 +18,14 @@ const (
 )
 
 type KeyPair struct {
-	Keycode `json:"code"`
-	Keymap  `json:"key"`
+	Keycode   `json:"code"`
+	Keymap    `json:"key"`
+	LongPress bool `json:"longPress"`
 }
 
 func (k KeyPair) List() []any {
 	return []any{
-		k.Keycode, k.Keymap,
+		k.Keycode, k.Keymap, k.LongPress,
 	}
 }
 
@@ -38,10 +40,12 @@ func NewInputEvent(m string) (InputEvent, bool) {
 		parts := strings.Split(m, " ")
 
 		if len(parts) == 4 {
+			repeat, _ := strconv.Atoi(parts[1])
 			return InputEvent{
-				Remote:  parts[3],
-				Keycode: Keycode(util.HexToInt(parts[0])),
-				Keymap:  Keymap(parts[2]),
+				Remote:    parts[3],
+				Keycode:   Keycode(util.HexToInt(parts[0])),
+				Keymap:    Keymap(parts[2]),
+				LongPress: repeat > 0,
 			}, true
 		}
 

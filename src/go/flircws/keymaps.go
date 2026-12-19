@@ -198,10 +198,13 @@ func LoadKeymaps() []KeyPair {
 				if len(list) == 2 {
 					key, value := strings.TrimSpace(list[0]), Keymap(strings.TrimSpace(list[1]))
 					if code, ok := KeyCodes[key]; ok {
-						result = append(result, KeyPair{code, value})
+						result = append(result, KeyPair{Keycode: code, Keymap: value})
 					}
 
 				}
+			}
+			if err := scanner.Err(); err != nil {
+				logger.Error("cannot read keymaps %s: %v", fileName, err)
 			}
 		}
 	}

@@ -10,7 +10,7 @@ const (
 	defaultPort   int    = 9023
 	defaultSocket string = "/var/run/lirc/lircd"
 	defaultRemote string = "FLIRC"
-	defaultDelay  int    = 400
+	defaultDelay  int    = 500
 	wsRoute       string = "/ws"
 )
 
@@ -24,5 +24,6 @@ var (
 	logger   util.Logger
 	cfgDir   = "etc/flircd"
 	// libDir   = "usr/local/lib/flircd"
-	ws wsocket.WebSocket
+	ws                 wsocket.WebSocket
+	keyMapDelayTimeout (func()) = nil
 )

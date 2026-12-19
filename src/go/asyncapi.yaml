@@ -1,0 +1,553 @@
+asyncapi: 3.1.0
+id: urn:harmony:flircws
+info:
+  title: flircws
+  version: 1.0.0
+  description: |
+    API WebSocket de `flircws` : pont entre le socket Unix InputLirc et les clients GUI.
+
+    Chaque message applicatif est un tableau JSON dont le premier élément est le type d'événement.
+    Les trames texte peuvent contenir plusieurs messages, séparés par un saut de ligne. Le serveur
+    termine chaque message envoyé par `\n`.
+
+    Enveloppe :
+
+    ```json
+    ["eventType", "...params"]
+    ```
+
+    Une requête client reçoit en général une réponse `success` ou `error` adressée uniquement
+    à ce client. Les événements `input` et les changements `status` sont diffusés à la room `remote`.
+
+    Pour recevoir les broadcasts, le client doit d'abord rejoindre la room, via `getInputEvents`
+    ou `["join","remote"]`. Les requêtes `getKeymaps` et `status` fonctionnent sans rejoindre la room.
+
+    Le handshake HTTP n'exige ni authentification ni paramètre de requête. Le middleware `login`
+    de `wsocket` existe dans le code, mais `flircws` ne l'active pas.
+
+    Avec `--ping`, le serveur envoie des trames WebSocket Ping dont la charge utile est
+    `{"op":"ping"}` (intervalle par défaut 60 s).
+  tags:
+    - name: remote
+      description: Abonnement à la télécommande et événements de touches.
+    - name: keymaps
+      description: Table de correspondance InputLirc exposée à l'interface.
+    - name: status
+      description: Disponibilité du socket InputLirc.
+    - name: rooms
+      description: Gestion de room fournie par `wsocket`.
+defaultContentType: application/json
+servers:
+  local:
+    host: localhost:{port}
+    protocol: ws
+    protocolVersion: "13"
+    pathname: /ws
+    title: flircws local
+    description: |
+      Serveur WebSocket local. `flircd` lance `flircws` avec `--port 9030`.
+      Le binaire `flircws` écoute `9023` lorsque `--port` est omis.
+    variables:
+      port:
+        default: "9030"
+        description: Port d'écoute WebSocket.
+        examples:
+          - "9030"
+          - "9023"
+channels:
+  ws:
+    address: /ws
+    title: Connexion WebSocket flircws
+    summary: Canal unique de la connexion WebSocket.
+    description: |
+      WebSocket n'a qu'un canal : la connexion elle-même. Tous les événements `flircws`
+      et `wsocket` transitent sur `/ws`.
+
+      Les messages non gérés par `FlircHandler` sont transmis au gestionnaire de rooms.
+      Si l'émetteur appartient déjà à une room, un événement inconnu est relayé aux autres
+      clients de cette room.
+    bindings:
+      ws:
+        method: GET
+        bindingVersion: 0.1.0
+    messages:
+      getInputEvents:
+        $ref: "#/components/messages/getInputEvents"
+      getKeymaps:
+        $ref: "#/components/messages/getKeymaps"
+      statusRequest:
+        $ref: "#/components/messages/statusRequest"
+      join:
+        $ref: "#/components/messages/join"
+      leave:
+        $ref: "#/components/messages/leave"
+      successGetInputEvents:
+        $ref: "#/components/messages/successGetInputEvents"
+      successGetKeymaps:
+        $ref: "#/components/messages/successGetKeymaps"
+      successStatus:
+        $ref: "#/components/messages/successStatus"
+      successJoin:
+        $ref: "#/components/messages/successJoin"
+      successLeave:
+        $ref: "#/components/messages/successLeave"
+      errorJoin:
+        $ref: "#/components/messages/errorJoin"
+      errorLeave:
+        $ref: "#/components/messages/errorLeave"
+      input:
+        $ref: "#/components/messages/input"
+      statusBroadcast:
+        $ref: "#/components/messages/statusBroadcast"
+operations:
+  receiveGetInputEvents:
+    action: receive
+    title: S'abonner aux événements de la télécommande
+    summary: Rejoint la room `remote` et confirme l'abonnement.
+    description: |
+      Équivalent fonctionnel de `["join","remote"]` pour l'appartenance à la room,
+      avec une réponse `success` spécifique. Après cette requête, le client reçoit
+      les broadcasts `input` et `status`.
+    tags:
+      - name: remote
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/getInputEvents"
+    reply:
+      channel:
+        $ref: "#/channels/ws"
+      messages:
+        - $ref: "#/channels/ws/messages/successGetInputEvents"
+  receiveGetKeymaps:
+    action: receive
+    title: Lire la table des touches
+    summary: Retourne les keymaps chargées depuis `flirc.keymaps`.
+    description: |
+      Chaque entrée est un triplet `[code, key, longPress]`. `code` est le keycode Linux,
+      `key` le nom logique défini dans `etc/flircd/flirc.keymaps`. `longPress` vaut `false`
+      dans cette liste : l'appui long n'est renseigné que sur les événements `input`.
+    tags:
+      - name: keymaps
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/getKeymaps"
+    reply:
+      channel:
+        $ref: "#/channels/ws"
+      messages:
+        - $ref: "#/channels/ws/messages/successGetKeymaps"
+  receiveStatus:
+    action: receive
+    title: Lire l'état du périphérique
+    summary: Indique si le socket InputLirc est ouvert.
+    description: |
+      Utilisé au chargement de l'interface pour connaître l'état initial.
+      Les changements ultérieurs sont poussés par `statusBroadcast`.
+    tags:
+      - name: status
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/statusRequest"
+    reply:
+      channel:
+        $ref: "#/channels/ws"
+      messages:
+        - $ref: "#/channels/ws/messages/successStatus"
+  receiveJoin:
+    action: receive
+    title: Rejoindre une room
+    summary: Ajoute le client à une room `wsocket`.
+    description: |
+      `flircws` crée uniquement la room `remote`. Un nom inconnu, absent ou non textuel
+      produit `errorJoin`. Rejoindre `remote` permet de recevoir les broadcasts, sans
+      la réponse `success` de `getInputEvents`.
+    tags:
+      - name: rooms
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/join"
+    reply:
+      channel:
+        $ref: "#/channels/ws"
+      messages:
+        - $ref: "#/channels/ws/messages/successJoin"
+        - $ref: "#/channels/ws/messages/errorJoin"
+  receiveLeave:
+    action: receive
+    title: Quitter la room courante
+    summary: Retire le client de sa room.
+    description: |
+      En cas de succès, la réponse reprend le nom de la room quittée.
+      Si le client n'appartient à aucune room, le serveur répond `errorLeave`.
+    tags:
+      - name: rooms
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/leave"
+    reply:
+      channel:
+        $ref: "#/channels/ws"
+      messages:
+        - $ref: "#/channels/ws/messages/successLeave"
+        - $ref: "#/channels/ws/messages/errorLeave"
+  sendInput:
+    action: send
+    title: Diffuser une touche
+    summary: Publie une touche de la télécommande vers la room `remote`.
+    description: |
+      Émis lorsqu'une ligne InputLirc à 4 champs correspond au remote configuré
+      (`--remote`, défaut `FLIRC`). `longPress` est vrai si le compteur de répétition
+      InputLirc est supérieur à 0. Le délai `--delay` (défaut 500 ms, `flircd` le fixe
+      à la valeur `repeat` d'InputLirc) espace les événements envoyés.
+    tags:
+      - name: remote
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/input"
+  sendStatusBroadcast:
+    action: send
+    title: Diffuser l'état du socket
+    summary: Notifie la room `remote` de l'ouverture ou de la fermeture du socket InputLirc.
+    description: |
+      `connected` est envoyé à l'ouverture du socket Unix. `disconnected` est envoyé
+      à sa fermeture. Seuls les clients déjà présents dans la room `remote` reçoivent
+      ces messages.
+    tags:
+      - name: status
+    channel:
+      $ref: "#/channels/ws"
+    messages:
+      - $ref: "#/channels/ws/messages/statusBroadcast"
+components:
+  messages:
+    getInputEvents:
+      name: getInputEvents
+      title: getInputEvents
+      summary: Demande d'abonnement aux événements de touches.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/getInputEvents"
+      examples:
+        - name: subscribe
+          payload: ["getInputEvents"]
+    getKeymaps:
+      name: getKeymaps
+      title: getKeymaps
+      summary: Demande de la table des touches.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/getKeymaps"
+      examples:
+        - name: requestKeymaps
+          payload: ["getKeymaps"]
+    statusRequest:
+      name: status
+      title: status
+      summary: Demande de l'état courant du socket InputLirc.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/statusRequest"
+      examples:
+        - name: requestStatus
+          payload: ["status"]
+    join:
+      name: join
+      title: join
+      summary: Demande d'entrée dans une room.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/join"
+      examples:
+        - name: joinRemote
+          payload: ["join", "remote"]
+    leave:
+      name: leave
+      title: leave
+      summary: Demande de sortie de la room courante.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/leave"
+      examples:
+        - name: leaveRoom
+          payload: ["leave"]
+    successGetInputEvents:
+      name: successGetInputEvents
+      title: success getInputEvents
+      summary: Confirmation d'abonnement.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/successGetInputEvents"
+      examples:
+        - name: subscribed
+          payload: ["success", "getInputEvents"]
+    successGetKeymaps:
+      name: successGetKeymaps
+      title: success getKeymaps
+      summary: Table des touches.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/successGetKeymaps"
+      examples:
+        - name: keymaps
+          payload:
+            - success
+            - getKeymaps
+            - - [103, UP, false]
+              - [108, DOWN, false]
+              - [28, SELECT, false]
+    successStatus:
+      name: successStatus
+      title: success status
+      summary: État courant du socket InputLirc.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/successStatus"
+      examples:
+        - name: connected
+          payload: ["success", "status", "connected"]
+        - name: disconnected
+          payload: ["success", "status", "disconnected"]
+    successJoin:
+      name: successJoin
+      title: success join
+      summary: Room rejointe.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/successJoin"
+      examples:
+        - name: joinedRemote
+          payload: ["success", "join", "remote"]
+    successLeave:
+      name: successLeave
+      title: success leave
+      summary: Room quittée.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/successLeave"
+      examples:
+        - name: leftRemote
+          payload: ["success", "leave", "remote"]
+    errorJoin:
+      name: errorJoin
+      title: error join
+      summary: Échec d'entrée dans une room.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/errorJoin"
+      examples:
+        - name: unknownRoom
+          payload: ["error", "join", "missing"]
+    errorLeave:
+      name: errorLeave
+      title: error leave
+      summary: Échec de sortie de room.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/errorLeave"
+      examples:
+        - name: notInRoom
+          payload: ["error", "leave"]
+    input:
+      name: input
+      title: input
+      summary: Touche reçue depuis la télécommande.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/input"
+      examples:
+        - name: selectPress
+          payload: ["input", 28, "SELECT", false]
+        - name: selectLongPress
+          payload: ["input", 28, "SELECT", true]
+    statusBroadcast:
+      name: status
+      title: status broadcast
+      summary: Changement d'état du socket InputLirc.
+      contentType: application/json
+      payload:
+        $ref: "#/components/schemas/statusBroadcast"
+      examples:
+        - name: socketConnected
+          payload: ["status", "connected"]
+        - name: socketDisconnected
+          payload: ["status", "disconnected"]
+  schemas:
+    deviceState:
+      type: string
+      description: Disponibilité du socket Unix InputLirc.
+      enum:
+        - connected
+        - disconnected
+    keyPair:
+      type: array
+      description: Touche telle que sérialisée par `KeyPair.List()`.
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: integer
+          description: Keycode Linux (`KEY_*`).
+          examples:
+            - 28
+        - type: string
+          description: Nom logique issu de `flirc.keymaps`.
+          examples:
+            - SELECT
+        - type: boolean
+          description: Appui long. Toujours `false` dans la réponse `getKeymaps`.
+      additionalItems: false
+      examples:
+        - [28, SELECT, false]
+    getInputEvents:
+      type: array
+      minItems: 1
+      maxItems: 1
+      items:
+        - type: string
+          const: getInputEvents
+      additionalItems: false
+    getKeymaps:
+      type: array
+      minItems: 1
+      maxItems: 1
+      items:
+        - type: string
+          const: getKeymaps
+      additionalItems: false
+    statusRequest:
+      type: array
+      minItems: 1
+      maxItems: 1
+      items:
+        - type: string
+          const: status
+      additionalItems: false
+    join:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        - type: string
+          const: join
+        - type: string
+          description: Nom de room. La seule room créée par `flircws` est `remote`.
+          examples:
+            - remote
+      additionalItems: false
+    leave:
+      type: array
+      minItems: 1
+      maxItems: 1
+      items:
+        - type: string
+          const: leave
+      additionalItems: false
+    successGetInputEvents:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        - type: string
+          const: success
+        - type: string
+          const: getInputEvents
+      additionalItems: false
+    successGetKeymaps:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: string
+          const: success
+        - type: string
+          const: getKeymaps
+        - type: array
+          description: Liste des touches configurées.
+          items:
+            $ref: "#/components/schemas/keyPair"
+      additionalItems: false
+    successStatus:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: string
+          const: success
+        - type: string
+          const: status
+        - $ref: "#/components/schemas/deviceState"
+      additionalItems: false
+    successJoin:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: string
+          const: success
+        - type: string
+          const: join
+        - type: string
+          description: Room rejointe.
+      additionalItems: false
+    successLeave:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: string
+          const: success
+        - type: string
+          const: leave
+        - type: string
+          description: Room quittée.
+      additionalItems: false
+    errorJoin:
+      type: array
+      minItems: 3
+      maxItems: 3
+      items:
+        - type: string
+          const: error
+        - type: string
+          const: join
+        - type: string
+          description: Nom de room demandé, éventuellement vide si le paramètre manque.
+      additionalItems: false
+    errorLeave:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        - type: string
+          const: error
+        - type: string
+          const: leave
+      additionalItems: false
+    input:
+      type: array
+      minItems: 4
+      maxItems: 4
+      items:
+        - type: string
+          const: input
+        - type: integer
+          description: Keycode Linux.
+        - type: string
+          description: Nom logique de la touche.
+        - type: boolean
+          description: Vrai si InputLirc a signalé une répétition.
+      additionalItems: false
+    statusBroadcast:
+      type: array
+      minItems: 2
+      maxItems: 2
+      items:
+        - type: string
+          const: status
+        - $ref: "#/components/schemas/deviceState"
+      additionalItems: false

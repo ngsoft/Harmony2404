@@ -91,6 +91,7 @@ func (h *FlircHandler) OnEvent(ev *util.Event) {
 		h.Info("shutdown")
 		h.Close()
 	case usocket.Incoming:
+
 		if !h.lock && h.Room != nil {
 			if ev, ok := NewInputEvent(msg); ok {
 				if ev.Remote == h.remote {
@@ -98,6 +99,16 @@ func (h *FlircHandler) OnEvent(ev *util.Event) {
 					util.SetTimeout(func() {
 						h.lock = false
 					}, time.Duration(h.delay)*time.Millisecond)
+					if !ev.KeyPair.LongPress {
+						keyMapDelayTimeout = util.SetTimeout(func() {
+							keyMapDelayTimeout = nil
+							h.Room.SendEvent(Input, ev.KeyPair.List()...)
+						}, time.Duration((h.delay+(h.delay/2)))*time.Millisecond)
+						return
+					} else if keyMapDelayTimeout != nil {
+						keyMapDelayTimeout()
+					}
+					keyMapDelayTimeout = nil
 					h.Room.SendEvent(Input, ev.KeyPair.List()...)
 				}
 			}

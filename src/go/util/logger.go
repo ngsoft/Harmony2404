@@ -36,7 +36,7 @@ func (h *Logger) SetLoggerPrefix(pfx string) {
 }
 func (h *Logger) __init() {
 	if h.Logger == nil {
-		h.Logger = log.New(os.Stderr, "", log.LstdFlags|log.Lshortfile)
+		h.Logger = log.New(os.Stderr, "", log.LstdFlags|log.Lmicroseconds|log.Lshortfile)
 	}
 }
 func (h *Logger) Log(m string, v ...any) {
