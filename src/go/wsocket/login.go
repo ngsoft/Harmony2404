@@ -9,8 +9,8 @@ const (
 	Login Type = "login"
 )
 
-type Username interface{}
-type Password interface{}
+type Username any
+type Password any
 
 type User struct {
 	name     Username

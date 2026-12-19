@@ -43,7 +43,7 @@ func main() {
 			ticker = time.NewTicker(5 * time.Second)
 		)
 		defer ticker.Stop()
-		for ; true; <-ticker.C {
+		for range ticker.C {
 			if util.IsStopping() {
 				return
 			}

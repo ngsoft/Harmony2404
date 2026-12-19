@@ -17,13 +17,13 @@ const (
 	Message Type = "message"
 )
 
-type Payload []interface{}
+type Payload []any
 
 func (e Type) String() string {
 	return string(e)
 }
 
-func (e Type) Is(v interface{}) bool {
+func (e Type) Is(v any) bool {
 	if val, ok := v.(Type); ok {
 		return val == e
 	}
@@ -52,10 +52,10 @@ type MessageEvent struct {
 	Client *Client
 	Type
 	Direction
-	Params []interface{}
+	Params []any
 }
 
-func NewMessage(c *Client, d Direction, t Type, v ...interface{}) MessageEvent {
+func NewMessage(c *Client, d Direction, t Type, v ...any) MessageEvent {
 	return MessageEvent{
 		Client:    c,
 		Direction: d,

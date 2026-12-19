@@ -30,7 +30,7 @@ func (h *FlircHandler) OnMessage(m *wsocket.MessageEvent, next *wsocket.NextHand
 			return
 		case GetKeymaps:
 			// get inputlirc keymaps with keycodes to map these keys to the gui app
-			lst := make([]interface{}, 0)
+			lst := make([]any, 0)
 			for _, k := range h.keymaps {
 				lst = append(lst, k.List())
 			}

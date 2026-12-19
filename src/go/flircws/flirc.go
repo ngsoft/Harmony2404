@@ -21,8 +21,8 @@ type KeyPair struct {
 	Keymap  `json:"key"`
 }
 
-func (k KeyPair) List() []interface{} {
-	return []interface{}{
+func (k KeyPair) List() []any {
+	return []any{
 		k.Keycode, k.Keymap,
 	}
 }
@@ -39,11 +39,9 @@ func NewInputEvent(m string) (InputEvent, bool) {
 
 		if len(parts) == 4 {
 			return InputEvent{
-				Remote: parts[3],
-				KeyPair: KeyPair{
-					Keycode: Keycode(util.HexToInt(parts[0])),
-					Keymap:  Keymap(parts[2]),
-				},
+				Remote:  parts[3],
+				Keycode: Keycode(util.HexToInt(parts[0])),
+				Keymap:  Keymap(parts[2]),
 			}, true
 		}
 

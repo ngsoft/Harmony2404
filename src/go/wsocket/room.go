@@ -29,7 +29,7 @@ func (r *Room) RemoveClient(c *Client) {
 }
 
 // SendEvent send event to everyone in the room
-func (r *Room) SendEvent(t Type, v ...interface{}) {
+func (r *Room) SendEvent(t Type, v ...any) {
 	for c := range r.Clients {
 		c.SendEvent(t, v...)
 	}

@@ -22,7 +22,7 @@ type Client struct {
 	util.ReadWriteLock
 }
 
-func (c *Client) OnMessage(d Direction, t Type, v ...interface{}) {
+func (c *Client) OnMessage(d Direction, t Type, v ...any) {
 
 	// pass on message to middleware stack
 	c.WebSocket.OnMessage(&MessageEvent{
@@ -59,14 +59,13 @@ func (c *Client) Close() {
 func (c *Client) reader() {
 
 	var (
-		msg   string
-		ok    bool
-		lines []string
-		t     Type
-		tstr  string
-		err   error
-		args  Payload
-		v     []interface{}
+		msg  string
+		ok   bool
+		t    Type
+		tstr string
+		err  error
+		args Payload
+		v    []any
 	)
 	defer c.Close()
 
@@ -77,17 +76,14 @@ func (c *Client) reader() {
 
 		// clean up msg (windows clients)
 		msg = strings.ReplaceAll(msg, "\r", "")
-		// lines
-		lines = strings.Split(msg, "\n")
-		// is event
-		for _, line := range lines {
+		for line := range strings.SplitSeq(msg, "\n") {
 			// empty line
 			if len(line) == 0 {
 				continue
 			}
 
 			t = Message
-			v = []interface{}{line}
+			v = []any{line}
 			if line[:1] == "[" && line[len(line)-1:] == "]" {
 				args = Payload{}
 				err = json.Unmarshal([]byte(line), &args)
@@ -97,10 +93,7 @@ func (c *Client) reader() {
 				}
 				if tstr, ok = args[0].(string); ok {
 					t = Type(tstr)
-					v = make([]interface{}, 0)
-					for i := 1; i < len(args); i++ {
-						v = append(v, args[i])
-					}
+					v = append([]any{}, args[1:]...)
 				} else {
 					c.Error("received invalid data=>%v", line)
 					return
@@ -155,7 +148,7 @@ func (c *Client) pingHandler() {
 	}
 
 }
-func (c *Client) SendEvent(t Type, v ...interface{}) bool {
+func (c *Client) SendEvent(t Type, v ...any) bool {
 	var (
 		err   error
 		input []byte

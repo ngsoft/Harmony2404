@@ -13,7 +13,7 @@ type Logger struct {
 	suffix string
 }
 
-func NewLogger(v ...interface{}) Logger {
+func NewLogger(v ...any) Logger {
 
 	var l Logger
 	for _, arg := range v {
@@ -39,19 +39,19 @@ func (h *Logger) __init() {
 		h.Logger = log.New(os.Stderr, "", log.LstdFlags|log.Lshortfile)
 	}
 }
-func (h *Logger) Log(m string, v ...interface{}) {
+func (h *Logger) Log(m string, v ...any) {
 	h.__init()
 	_ = h.Logger.Output(2, fmt.Sprintf(h.prefix+m+h.suffix, v...))
 }
-func (h *Logger) Warn(m string, v ...interface{}) {
+func (h *Logger) Warn(m string, v ...any) {
 	h.__init()
 	_ = h.Logger.Output(2, fmt.Sprintf(h.prefix+"WARN: "+m+h.suffix, v...))
 }
-func (h *Logger) Error(m string, v ...interface{}) {
+func (h *Logger) Error(m string, v ...any) {
 	h.__init()
 	_ = h.Logger.Output(2, fmt.Sprintf(h.prefix+"ERR: "+m+h.suffix, v...))
 }
-func (h *Logger) Info(m string, v ...interface{}) {
+func (h *Logger) Info(m string, v ...any) {
 	h.__init()
 	_ = h.Logger.Output(2, fmt.Sprintf(h.prefix+"INFO: "+m+h.suffix, v...))
 }

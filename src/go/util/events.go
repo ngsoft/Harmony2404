@@ -19,7 +19,7 @@ const (
 
 type Event struct {
 	Type   EventType
-	Params []interface{}
+	Params []any
 	Status
 }
 
@@ -91,7 +91,7 @@ func (h *EventListener) RemoveEventHandler(e EventHandler, v ...EventType) {
 
 }
 
-func (h *EventListener) DispatchEvent(e EventType, p ...interface{}) {
+func (h *EventListener) DispatchEvent(e EventType, p ...any) {
 	if !h.init {
 		return
 	}

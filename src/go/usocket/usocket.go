@@ -93,7 +93,7 @@ func (s *UnixSocket) read() {
 			s.Close()
 			return
 		}
-		for _, line := range bytes.Split(input[:l], []byte(newLine)) {
+		for line := range bytes.SplitSeq(input[:l], []byte(newLine)) {
 			if len(line) > 0 {
 				go s.DispatchEvent(
 					Incoming,
@@ -115,7 +115,7 @@ func (s *UnixSocket) SendMessage(message string) bool {
 			err error
 		)
 		message = strings.ReplaceAll(message, "\r", "")
-		for _, line := range strings.Split(message, newLine) {
+		for line := range strings.SplitSeq(message, newLine) {
 			if len(line) > 0 {
 				l, err = s.conn.Write([]byte(line + newLine))
 				if err != nil || l == 0 {

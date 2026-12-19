@@ -29,7 +29,7 @@ func AddEventHandler(e EventHandler, v ...EventType) func() {
 func RemoveEventHandler(e EventHandler, v ...EventType) {
 	globalEvents.RemoveEventHandler(e, v...)
 }
-func DispatchEvent(e EventType, p ...interface{}) {
+func DispatchEvent(e EventType, p ...any) {
 	globalEvents.DispatchEvent(e, p...)
 }
 
