@@ -110,7 +110,7 @@ source "$INPUTLIRC_CFG_FILE"
 InputLirc[options]="-r $repeat -m $minimum_keycode -t $keymap_translations -n $device_name -x $remote_name -d $socket $extra"
 InputLirc[socket]="$socket"
 # delay is inputlirc repeat plus 100ms; repeat is a numeric string
-FlircWS[options]="--socket $socket --delay $repeat --remote $remote_name --port 9030"
+FlircWS[options]="--socket $socket --delay $(($repeat + 100)) --remote $remote_name --port 9030"
 FlircWS[logs]="/var/log/flircws.log"
 unset -v repeat minimum_keycode keymap_translations device_name socket remote_name extra
 
@@ -213,7 +213,7 @@ function do.main() {
 
     while [[ $canloop == 1 ]]; do
         if [[ $loop == $timeout ]] || [[ $firstloop == 1 ]]; then
-            // FlircWS.start
+            FlircWS.start
             if ! flirc.connected && [ "$(flirc.status)" == "bootloader" ]; then
                 log "INFO: Flirc device on bootloader, fixing dfu"
                 flirc.dfu
